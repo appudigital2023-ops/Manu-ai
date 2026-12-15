@@ -1,0 +1,1 @@
+MANU Tiny GPT model card\nArchitecture: decoder-only causal Transformer\nTokenizer: character-level\nLayers: 1; heads: 2; width: 32; context: 64\nTraining: 550 total steps on CPU, original corpus 2795 characters, vocab 98.\nObjective: next-character prediction. Not instruction-tuned, not general-purpose, not used by hosted chat app.\n

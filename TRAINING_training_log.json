@@ -1,0 +1,60 @@
+{
+  "completed_steps": 550,
+  "corpus_characters": 2795,
+  "vocabulary_size": 98,
+  "device": "CPU",
+  "first_50_steps": [
+    {
+      "step": 10,
+      "train_loss": 4.7365,
+      "validation_loss": 4.7201
+    },
+    {
+      "step": 20,
+      "train_loss": 4.4975,
+      "validation_loss": 4.4702
+    },
+    {
+      "step": 30,
+      "train_loss": 4.1508,
+      "validation_loss": 4.0611
+    },
+    {
+      "step": 40,
+      "train_loss": 3.758,
+      "validation_loss": 3.6326
+    },
+    {
+      "step": 50,
+      "train_loss": 3.4962,
+      "validation_loss": 3.3621
+    }
+  ],
+  "additional_500_steps": [
+    {
+      "additional_step": 100,
+      "train_loss": 3.1252,
+      "validation_loss": 3.1879
+    },
+    {
+      "additional_step": 200,
+      "train_loss": 2.8256,
+      "validation_loss": 3.136
+    },
+    {
+      "additional_step": 300,
+      "train_loss": 2.7179,
+      "validation_loss": 2.945
+    },
+    {
+      "additional_step": 400,
+      "train_loss": 2.6588,
+      "validation_loss": 2.8888
+    },
+    {
+      "additional_step": 500,
+      "train_loss": 2.4451,
+      "validation_loss": 3.1256
+    }
+  ]
+}

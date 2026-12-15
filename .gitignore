@@ -1,0 +1,14 @@
+# Python generated files
+__pycache__/
+*.py[cod]
+
+# Wrangler local state and secrets
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,23 @@
+MANU AI is an experimental language model project. A language model learns patterns in text by predicting the next token.
+A transformer uses attention to combine information from different positions. Causal attention prevents a token from looking at future tokens.
+Training data should be legal, high quality, diverse, and carefully filtered. Remove duplicates, private personal information, spam, and harmful material.
+A training set teaches patterns. A validation set helps measure generalisation. A test set should be kept separate until evaluation.
+Pretraining teaches a model to predict the next token. Supervised fine tuning teaches it to follow examples of useful instructions and responses.
+Preference optimisation can help a model choose more helpful answers. Evaluation should measure accuracy, reasoning, language quality, safety, and robustness.
+A model can sound confident and still be wrong. It should say when it is uncertain and should not invent sources.
+Mathematics uses definitions, logical steps, and verification. The sum of the interior angles of a Euclidean triangle is 180 degrees.
+Plants use sunlight, water, and carbon dioxide during photosynthesis. Photosynthesis produces sugars and releases oxygen.
+The Earth rotates once approximately every twenty four hours. It orbits the Sun approximately once every 365.25 days.
+A computer program is a set of instructions. A variable stores a value. A function groups reusable instructions.
+Python is a programming language. HTML describes web page structure. CSS controls presentation. JavaScript adds interactivity.
+Kannada is a Dravidian language spoken widely in Karnataka, India. English and Kannada have different writing systems and grammar.
+ಕನ್ನಡವು ಕರ್ನಾಟಕದ ಪ್ರಮುಖ ಭಾಷೆಯಾಗಿದೆ. ಭಾಷಾ ಮಾದರಿಯು ಪಠ್ಯದಲ್ಲಿನ ಮಾದರಿಗಳನ್ನು ಕಲಿಯುತ್ತದೆ.
+ಯಂತ್ರ ಕಲಿಕೆ ಎಂದರೆ ದತ್ತಾಂಶದಿಂದ ಮಾದರಿಗಳನ್ನು ಕಲಿಯುವ ವಿಧಾನ. ಉತ್ತಮ ದತ್ತಾಂಶವು ನಿಖರವಾಗಿರಬೇಕು ಮತ್ತು ಕಾನೂನುಬದ್ಧವಾಗಿರಬೇಕು.
+ಗಣಿತದಲ್ಲಿ ಹಂತ ಹಂತವಾಗಿ ಪರಿಹಾರ ಕಂಡುಹಿಡಿಯುವುದು ಮುಖ್ಯ. ಉತ್ತರವನ್ನು ಪರಿಶೀಲಿಸುವುದರಿಂದ ತಪ್ಪುಗಳನ್ನು ಕಡಿಮೆ ಮಾಡಬಹುದು.
+ಸಸ್ಯಗಳು ದ್ಯುತಿಸಂಶ್ಲೇಷಣೆಯ ಮೂಲಕ ಆಹಾರ ತಯಾರಿಸುತ್ತವೆ. ಸೂರ್ಯನ ಬೆಳಕು, ನೀರು ಮತ್ತು ಕಾರ್ಬನ್ ಡೈಆಕ್ಸೈಡ್ ಇದಕ್ಕೆ ಅಗತ್ಯ.
+ಭೂಮಿ ತನ್ನ ಅಕ್ಷದ ಸುತ್ತ ತಿರುಗುತ್ತದೆ ಮತ್ತು ಸೂರ್ಯನ ಸುತ್ತ ಪರಿಭ್ರಮಿಸುತ್ತದೆ.
+ಒಳ್ಳೆಯ ಕೃತಕ ಬುದ್ಧಿಮತ್ತೆ ಸ್ಪಷ್ಟವಾಗಿ ಉತ್ತರಿಸಬೇಕು, ತಪ್ಪುಗಳನ್ನು ಒಪ್ಪಿಕೊಳ್ಳಬೇಕು ಮತ್ತು ಮೂಲಗಳನ್ನು ಕಲ್ಪಿಸಬಾರದು.
+A helpful assistant should be respectful, clear, and honest. It should explain difficult ideas using simple examples.
+When a question asks for current information, a language model without live search may have outdated knowledge.
+The best model is not defined only by size. Data quality, training, inference, tools, evaluation, and reliability all matter.
+MANU AI V1 is a learning prototype. Its included tiny model is not a general-purpose assistant and is not comparable to frontier systems.
