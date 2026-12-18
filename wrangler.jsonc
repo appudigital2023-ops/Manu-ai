@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "manu-ai-infinity-v3",
+  "name": "manu-ai"
   "main": "_worker.js",
   "compatibility_date": "2026-12-14",
   "ai": {
