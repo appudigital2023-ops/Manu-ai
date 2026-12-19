@@ -1,32 +1,772 @@
-const $=s=>document.querySelector(s);
-const KEY="manu_infinity_v2";
-let store=load();
-function load(){try{let x=JSON.parse(localStorage.getItem(KEY)||"{}");return {chats:Array.isArray(x.chats)?x.chats:[],active:x.active||null,prefs:x.prefs||{}}}catch{return {chats:[],active:null,prefs:{}}}}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch{alert("Browser storage is full. Export chats and delete older conversations.")}}
-function current(){return store.chats.find(c=>c.id===store.active)}
-function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
-function ensureChat(){let c=current();if(!c){c={id:newId(),title:"New chat",messages:[],updated:Date.now()};store.chats.unshift(c);store.active=c.id;persist()}return c}
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-function inline(s){return esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>")}
-function format(s){let lines=String(s).split(/\r?\n/),out=[],list=false,code=false;for(let line of lines){if(line.trim().startsWith("```")){if(list){out.push("</ul>");list=false}out.push(code?"</code></pre>":"<pre><code>");code=!code;continue}if(code){out.push(esc(line));continue}let m=line.match(/^\s*[-*]\s+(.+)/);if(m){if(!list){out.push("<ul>");list=true}out.push("<li>"+inline(m[1])+"</li>");continue}if(list){out.push("</ul>");list=false}if(/^###\s/.test(line))out.push("<h3>"+inline(line.slice(4))+"</h3>");else if(/^##\s/.test(line))out.push("<h2>"+inline(line.slice(3))+"</h2>");else if(/^#\s/.test(line))out.push("<h1>"+inline(line.slice(2))+"</h1>");else if(line.trim())out.push("<p>"+inline(line)+"</p>")}if(list)out.push("</ul>");if(code)out.push("</code></pre>");return out.join("")}
-function render(){let c=current();$("#chat").innerHTML="";if(c){c.messages.forEach((m,i)=>{let r=document.createElement("article");r.className="message "+m.role;let a=document.createElement("div");a.className="avatar";a.textContent=m.role==="user"?"YOU":"M";let body=document.createElement("div");body.className="message-body";let b=document.createElement("div");b.className="bubble";if(m.role==="assistant")b.innerHTML=format(m.content);else b.textContent=m.content;body.append(b);if(m.role==="assistant"){if(Array.isArray(m.sources)&&m.sources.length){let src=document.createElement("div");src.className="sources-box";let h=document.createElement("b");h.textContent="Web sources";src.append(h);m.sources.forEach(x=>{let a=document.createElement("a");a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="["+x.number+"] "+x.title;src.append(a)});body.append(src)}let tools=document.createElement("div");tools.className="message-tools";let cp=document.createElement("button");cp.textContent="Copy";cp.onclick=()=>navigator.clipboard?.writeText(m.content);tools.append(cp);if(i===c.messages.length-1){let regen=document.createElement("button");regen.textContent="Regenerate";regen.onclick=()=>regenerate();tools.append(regen)}body.append(tools)}r.append(a,body);$("#chat").append(r)})}$("#welcome").style.display=c&&c.messages.length?"none":"block";$("#chatList").innerHTML="";store.chats.sort((a,b)=>b.updated-a.updated).forEach(ch=>{let b=document.createElement("button");b.className="chat-link"+(ch.id===store.active?" selected":"");b.textContent=ch.title||"New chat";b.title=ch.title;b.onclick=()=>{store.active=ch.id;persist();render();$("#sidebar").classList.remove("open")};$("#chatList").append(b)});$("#exportBtn").disabled=!c||!c.messages.length}
-function scrollBottom(){$("#chat").scrollTop=$("#chat").scrollHeight}
-function setBusy(v){$("#sendBtn").disabled=v;$("#sendBtn").textContent=v?"…":"↑"}
-async function callAI(messages){let p=store.prefs||{};let r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages,style:$("#style").value,preferences:p})});let d=await r.json();if(!r.ok)throw Error(d.error||"AI request failed");return d}
-async function sendMessage(text){text=text.trim();if(!text)return;let c=ensureChat();c.messages.push({role:"user",content:text});if(c.messages.filter(m=>m.role==="user").length===1)c.title=text.slice(0,38)+(text.length>38?"…":"");c.updated=Date.now();persist();render();let row=document.createElement("article");row.className="message assistant";row.innerHTML='<div class="avatar">M</div><div class="message-body"><div class="bubble typing">Checking knowledge and deciding whether live web search is needed…</div></div>';$("#chat").append(row);scrollBottom();setBusy(true);try{let result=await callAI(c.messages.slice(-20));c.messages.push({role:"assistant",content:result.response,sources:result.sources||[],search:result.search||{}});c.updated=Date.now();persist();render()}catch(e){row.querySelector(".bubble").textContent="Could not get a response: "+e.message+"\\n\\nCheck your Cloudflare Workers AI binding and deployment.";row.querySelector(".bubble").classList.add("error")}finally{setBusy(false);$("#prompt").focus();scrollBottom()}}
-async function regenerate(){let c=current();if(!c||!c.messages.length||c.messages[c.messages.length-1].role!=="assistant")return;c.messages.pop();persist();render();let row=document.createElement("article");row.className="message assistant";row.innerHTML='<div class="avatar">M</div><div class="message-body"><div class="bubble typing">Regenerating and checking sources…</div></div>';$("#chat").append(row);setBusy(true);try{let result=await callAI(c.messages.slice(-20));c.messages.push({role:"assistant",content:result.response,sources:result.sources||[],search:result.search||{}});persist();render()}catch(e){row.querySelector(".bubble").textContent=e.message;row.querySelector(".bubble").classList.add("error")}finally{setBusy(false);scrollBottom()}}
-$("#chatForm").onsubmit=e=>{e.preventDefault();let t=$("#prompt").value;$("#prompt").value="";$("#prompt").style.height="auto";$("#count").textContent="0 / 6000";sendMessage(t)};
-$("#prompt").oninput=()=>{$("#prompt").style.height="auto";$("#prompt").style.height=Math.min($("#prompt").scrollHeight,170)+"px";$("#count").textContent=$("#prompt").value.length+" / 6000"};
-$("#prompt").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#chatForm").requestSubmit()}};
-$("#newChat").onclick=()=>{store.active=null;ensureChat();persist();render();$("#prompt").focus();$("#sidebar").classList.remove("open")};
-$("#clearHistory").onclick=()=>{if(confirm("Permanently delete all chats saved in this browser?")){store.chats=[];store.active=null;persist();render()}};
-$("#exportBtn").onclick=()=>{let c=current();if(!c)return;let txt="# "+c.title+"\n\n"+c.messages.map(m=>(m.role==="user"?"## You":"## MANU AI")+"\n\n"+m.content).join("\n\n");let a=document.createElement("a"),u=URL.createObjectURL(new Blob([txt],{type:"text/markdown"}));a.href=u;a.download="manu-ai-chat.md";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
-document.querySelectorAll("[data-prompt]").forEach(b=>b.onclick=()=>{$("#prompt").value=b.dataset.prompt;$("#chatForm").requestSubmit()});
-$("#menuBtn").onclick=()=>$("#sidebar").classList.toggle("open");
-function openSettings(){let p=store.prefs||{};$("#userLabel").value=p.userLabel||"";$("#memory").value=p.memory||"";$("#instructions").value=p.instructions||"";$("#settingsModal").classList.remove("hidden")}
-$("#settingsBtn").onclick=openSettings;$("#settingsTop").onclick=openSettings;$("#closeSettings").onclick=()=>$("#settingsModal").classList.add("hidden");
-$("#saveSettings").onclick=()=>{store.prefs={userLabel:$("#userLabel").value.trim(),memory:$("#memory").value.trim(),instructions:$("#instructions").value.trim()};persist();$("#settingsModal").classList.add("hidden")};
-$("#resetSettings").onclick=()=>{if(confirm("Clear personalisation notes?")){$("#userLabel").value="";$("#memory").value="";$("#instructions").value=""}};
-$("#settingsModal").onclick=e=>{if(e.target.id==="settingsModal")e.currentTarget.classList.add("hidden")};
-fetch("/api/status").then(r=>r.json()).then(d=>{$("#status").textContent=d.ai?(d.liveSearch?"AI + Live Search":"AI connected"):"Setup needed";$("#status").style.color=d.ai?"#9ce4b2":"#f0d58a"}).catch(()=>$("#status").textContent="Setup needed");
+
+const $ = (selector) => document.querySelector(selector);
+const KEY = "manu_infinity_v2";
+
+let store = load();
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+    return {
+      chats: Array.isArray(saved.chats) ? saved.chats : [],
+      active: saved.active || null,
+      prefs: saved.prefs || {},
+    };
+  } catch {
+    return { chats: [], active: null, prefs: {} };
+  }
+}
+
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(store));
+  } catch {
+    alert("Browser storage is full. Export chats and delete older conversations.");
+  }
+}
+
+function current() {
+  return store.chats.find((chat) => chat.id === store.active);
+}
+
+function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function ensureChat() {
+  let chat = current();
+
+  if (!chat) {
+    chat = {
+      id: newId(),
+      title: "New chat",
+      messages: [],
+      updated: Date.now(),
+    };
+
+    store.chats.unshift(chat);
+    store.active = chat.id;
+    persist();
+  }
+
+  return chat;
+}
+
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[char]);
+}
+
+function inline(value) {
+  return esc(value)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>");
+}
+
+function format(value) {
+  const lines = String(value).split(/\r?\n/);
+  const output = [];
+  let inList = false;
+  let inCode = false;
+
+  for (const line of lines) {
+    if (line.trim().startsWith("```")) {
+      if (inList) {
+        output.push("</ul>");
+        inList = false;
+      }
+
+      output.push(inCode ? "</code></pre>" : "<pre><code>");
+      inCode = !inCode;
+      continue;
+    }
+
+    if (inCode) {
+      output.push(esc(line));
+      continue;
+    }
+
+    const item = line.match(/^\s*[-*]\s+(.+)/);
+
+    if (item) {
+      if (!inList) {
+        output.push("<ul>");
+        inList = true;
+      }
+
+      output.push("<li>" + inline(item[1]) + "</li>");
+      continue;
+    }
+
+    if (inList) {
+      output.push("</ul>");
+      inList = false;
+    }
+
+    if (/^###\s/.test(line)) {
+      output.push("<h3>" + inline(line.slice(4)) + "</h3>");
+    } else if (/^##\s/.test(line)) {
+      output.push("<h2>" + inline(line.slice(3)) + "</h2>");
+    } else if (/^#\s/.test(line)) {
+      output.push("<h1>" + inline(line.slice(2)) + "</h1>");
+    } else if (line.trim()) {
+      output.push("<p>" + inline(line) + "</p>");
+    }
+  }
+
+  if (inList) output.push("</ul>");
+  if (inCode) output.push("</code></pre>");
+
+  return output.join("");
+}
+
+function render() {
+  const chat = current();
+  $("#chat").innerHTML = "";
+
+  if (chat) {
+    chat.messages.forEach((message, index) => {
+      const row = document.createElement("article");
+      row.className = "message " + message.role;
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = message.role === "user" ? "YOU" : "M";
+
+      const body = document.createElement("div");
+      body.className = "message-body";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+
+      if (message.role === "assistant") {
+        bubble.innerHTML = format(message.content);
+      } else {
+        bubble.textContent = message.content;
+      }
+
+      body.append(bubble);
+
+      if (message.role === "assistant") {
+        if (Array.isArray(message.sources) && message.sources.length) {
+          const sourceBox = document.createElement("div");
+          sourceBox.className = "sources-box";
+
+          const heading = document.createElement("b");
+          heading.textContent = "Web sources";
+          sourceBox.append(heading);
+
+          message.sources.forEach((source) => {
+            const link = document.createElement("a");
+            link.href = source.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "[" + source.number + "] " + source.title;
+            sourceBox.append(link);
+          });
+
+          body.append(sourceBox);
+        }
+
+        const tools = document.createElement("div");
+        tools.className = "message-tools";
+
+        const copy = document.createElement("button");
+        copy.textContent = "Copy";
+        copy.onclick = () => navigator.clipboard?.writeText(message.content);
+        tools.append(copy);
+
+        if (index === chat.messages.length - 1) {
+          const regenerateButton = document.createElement("button");
+          regenerateButton.textContent = "Regenerate";
+          regenerateButton.onclick = () => regenerate();
+          tools.append(regenerateButton);
+        }
+
+        body.append(tools);
+      }
+
+      row.append(avatar, body);
+      $("#chat").append(row);
+    });
+  }
+
+  $("#welcome").style.display =
+    chat && chat.messages.length ? "none" : "block";
+
+  $("#chatList").innerHTML = "";
+
+  store.chats.sort((a, b) => b.updated - a.updated).forEach((item) => {
+    const button = document.createElement("button");
+
+    button.className =
+      "chat-link" + (item.id === store.active ? " selected" : "");
+
+    button.textContent = item.title || "New chat";
+    button.title = item.title || "New chat";
+
+    button.onclick = () => {
+      store.active = item.id;
+      persist();
+      render();
+      $("#sidebar").classList.remove("open");
+    };
+
+    $("#chatList").append(button);
+  });
+
+  $("#exportBtn").disabled = !chat || !chat.messages.length;
+}
+
+function scrollBottom() {
+  $("#chat").scrollTop = $("#chat").scrollHeight;
+}
+
+function setBusy(busy) {
+  $("#sendBtn").disabled = busy;
+  $("#sendBtn").textContent = busy ? "…" : "↑";
+}
+
+function createProgressRow(initialMessage) {
+  const row = document.createElement("article");
+  row.className = "message assistant progress-message";
+  row.dataset.phase = "thinking";
+
+  row.innerHTML =
+    '<div class="avatar">M</div>' +
+    '<div class="message-body">' +
+      '<div class="activity-status" role="status" aria-live="polite">' +
+        '<span class="activity-dot" aria-hidden="true"></span>' +
+        '<span class="activity-label"></span>' +
+      '</div>' +
+      '<div class="bubble stream-content"></div>' +
+      '<div class="activity-notice" hidden></div>' +
+    '</div>';
+
+  row.querySelector(".activity-label").textContent = initialMessage;
+
+  $("#chat").append(row);
+  scrollBottom();
+
+  return row;
+}
+
+function updateProgress(row, message) {
+  const label = row.querySelector(".activity-label");
+  const normalized = String(message || "").toLowerCase();
+
+  let phase = "thinking";
+
+  if (/search|web/.test(normalized)) {
+    phase = "searching";
+  } else if (/review|result|source/.test(normalized)) {
+    phase = "reviewing";
+  } else if (/writ|generat|compos|answer/.test(normalized)) {
+    phase = "writing";
+  }
+
+  row.dataset.phase = phase;
+
+  if (label) label.textContent = message;
+  scrollBottom();
+}
+
+function showNotice(row, message) {
+  const notice = row.querySelector(".activity-notice");
+
+  if (!notice) return;
+
+  notice.hidden = false;
+  notice.textContent = message;
+  scrollBottom();
+}
+
+function appendStreamText(row, answer) {
+  const content = row.querySelector(".stream-content");
+
+  if (content) {
+    content.innerHTML = format(answer);
+  }
+
+  scrollBottom();
+}
+
+function parseSSEBlock(block, onEvent) {
+  let eventName = "message";
+  const dataLines = [];
+
+  for (const line of block.split(/\r?\n/)) {
+    if (line.startsWith("event:")) {
+      eventName = line.slice(6).trim();
+    } else if (line.startsWith("data:")) {
+      dataLines.push(line.slice(5).trim());
+    }
+  }
+
+  if (!dataLines.length) return;
+
+  let payload;
+
+  try {
+    payload = JSON.parse(dataLines.join("\n"));
+  } catch {
+    return;
+  }
+
+  onEvent(eventName, payload);
+}
+
+async function callAI(messages, onEvent = () => {}) {
+  const preferences = store.prefs || {};
+
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream",
+    },
+    body: JSON.stringify({
+      messages,
+      style: $("#style").value,
+      preferences,
+    }),
+  });
+
+  const contentType = response.headers.get("content-type") || "";
+
+  if (!response.ok) {
+    let details = {};
+
+    try {
+      details = await response.json();
+    } catch {}
+
+    throw new Error(
+      details.error || "AI request failed (HTTP " + response.status + ")"
+    );
+  }
+
+  if (!contentType.includes("text/event-stream")) {
+    const data = await response.json();
+
+    if (!data.response) {
+      throw new Error(
+        data.error || "The server returned an empty response."
+      );
+    }
+
+    onEvent("status", {
+      message: "Writing your answer…",
+    });
+
+    onEvent("delta", {
+      text: data.response,
+    });
+
+    return {
+      response: data.response,
+      sources: data.sources || [],
+      search: data.search || {
+        attempted: false,
+        used: false,
+      },
+    };
+  }
+
+  if (!response.body) {
+    throw new Error("The browser could not read the response stream.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+
+  let buffer = "";
+  let answer = "";
+  let completed = false;
+
+  let metadata = {
+    sources: [],
+    search: {
+      attempted: false,
+      used: false,
+    },
+  };
+
+  function handleEvent(eventName, payload) {
+    if (eventName === "status" || eventName === "notice") {
+      onEvent(eventName, payload);
+      return;
+    }
+
+    if (eventName === "delta") {
+      const chunk =
+        typeof payload.text === "string" ? payload.text : "";
+
+      if (chunk) {
+        answer += chunk;
+        onEvent("delta", {
+          text: chunk,
+          answer,
+        });
+      }
+
+      return;
+    }
+
+    if (eventName === "done") {
+      completed = true;
+
+      metadata = {
+        sources: Array.isArray(payload.sources)
+          ? payload.sources
+          : [],
+        search: payload.search || {
+          attempted: false,
+          used: false,
+        },
+      };
+
+      return;
+    }
+
+    if (eventName === "error") {
+      throw new Error(payload.message || "The AI stream failed.");
+    }
+  }
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+
+      if (done) break;
+
+      buffer += decoder.decode(value, {
+        stream: true,
+      });
+
+      let boundary;
+
+      while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+        const block = buffer.slice(0, boundary).replace(/\r/g, "");
+
+        buffer = buffer.slice(boundary + 2);
+
+        parseSSEBlock(block, handleEvent);
+      }
+    }
+
+    buffer += decoder.decode();
+
+    if (buffer.trim()) {
+      parseSSEBlock(buffer, handleEvent);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (!completed) {
+    throw new Error(
+      "The response stream ended before the answer was complete. Please retry."
+    );
+  }
+
+  if (!answer.trim()) {
+    throw new Error(
+      "The model returned an empty answer. Check the Workers AI model and binding."
+    );
+  }
+
+  return {
+    response: answer,
+    ...metadata,
+  };
+}
+
+async function runAssistant(chat, row) {
+  let answer = "";
+
+  const result = await callAI(
+    chat.messages.slice(-20),
+    (eventName, payload) => {
+      if (eventName === "status") {
+        updateProgress(
+          row,
+          payload.message || "Working on your request…"
+        );
+      } else if (eventName === "notice") {
+        showNotice(
+          row,
+          payload.message || "A service is temporarily unavailable."
+        );
+      } else if (eventName === "delta") {
+        answer += payload.text || "";
+        appendStreamText(row, answer);
+      }
+    }
+  );
+
+  return result;
+}
+
+async function sendMessage(text) {
+  text = text.trim();
+
+  if (!text) return;
+
+  const chat = ensureChat();
+
+  chat.messages.push({
+    role: "user",
+    content: text,
+  });
+
+  if (
+    chat.messages.filter(message => message.role === "user").length === 1
+  ) {
+    chat.title =
+      text.slice(0, 38) + (text.length > 38 ? "…" : "");
+  }
+
+  chat.updated = Date.now();
+
+  persist();
+  render();
+
+  const row = createProgressRow(
+    "Thinking · understanding your request…"
+  );
+
+  setBusy(true);
+
+  try {
+    const result = await runAssistant(chat, row);
+
+    chat.messages.push({
+      role: "assistant",
+      content: result.response,
+      sources: result.sources || [],
+      search: result.search || {},
+    });
+
+    chat.updated = Date.now();
+
+    persist();
+    render();
+  } catch (error) {
+    const body = row.querySelector(".message-body");
+    body.innerHTML = "";
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble error";
+    bubble.textContent =
+      "Could not get a response: " + error.message;
+
+    body.append(bubble);
+  } finally {
+    setBusy(false);
+    $("#prompt").focus();
+    scrollBottom();
+  }
+}
+
+async function regenerate() {
+  const chat = current();
+
+  if (
+    !chat ||
+    !chat.messages.length ||
+    chat.messages[chat.messages.length - 1].role !== "assistant"
+  ) {
+    return;
+  }
+
+  chat.messages.pop();
+
+  persist();
+  render();
+
+  const row = createProgressRow(
+    "Thinking · preparing a new answer…"
+  );
+
+  setBusy(true);
+
+  try {
+    const result = await runAssistant(chat, row);
+
+    chat.messages.push({
+      role: "assistant",
+      content: result.response,
+      sources: result.sources || [],
+      search: result.search || {},
+    });
+
+    chat.updated = Date.now();
+
+    persist();
+    render();
+  } catch (error) {
+    const body = row.querySelector(".message-body");
+    body.innerHTML = "";
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble error";
+    bubble.textContent =
+      "Could not regenerate: " + error.message;
+
+    body.append(bubble);
+  } finally {
+    setBusy(false);
+    scrollBottom();
+  }
+}
+
+$("#chatForm").onsubmit = (event) => {
+  event.preventDefault();
+
+  const value = $("#prompt").value;
+
+  $("#prompt").value = "";
+  $("#prompt").style.height = "auto";
+  $("#count").textContent = "0 / 6000";
+
+  sendMessage(value);
+};
+
+$("#prompt").oninput = () => {
+  $("#prompt").style.height = "auto";
+
+  $("#prompt").style.height =
+    Math.min($("#prompt").scrollHeight, 170) + "px";
+
+  $("#count").textContent =
+    $("#prompt").value.length + " / 6000";
+};
+
+$("#prompt").onkeydown = (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    $("#chatForm").requestSubmit();
+  }
+};
+
+$("#newChat").onclick = () => {
+  store.active = null;
+
+  ensureChat();
+  persist();
+  render();
+
+  $("#prompt").focus();
+  $("#sidebar").classList.remove("open");
+};
+
+$("#clearHistory").onclick = () => {
+  if (confirm("Permanently delete all chats saved in this browser?")) {
+    store.chats = [];
+    store.active = null;
+
+    persist();
+    render();
+  }
+};
+
+$("#exportBtn").onclick = () => {
+  const chat = current();
+  if (!chat) return;
+
+  const markdown =
+    "# " + chat.title + "\n\n" +
+    chat.messages.map(message =>
+      (message.role === "user" ? "## You" : "## MANU AI") +
+      "\n\n" + message.content
+    ).join("\n\n");
+
+  const link = document.createElement("a");
+
+  const objectUrl = URL.createObjectURL(
+    new Blob([markdown], {
+      type: "text/markdown",
+    })
+  );
+
+  link.href = objectUrl;
+  link.download = "manu-ai-chat.md";
+  link.click();
+
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+};
+
+document.querySelectorAll("[data-prompt]").forEach(button => {
+  button.onclick = () => {
+    $("#prompt").value = button.dataset.prompt;
+    $("#chatForm").requestSubmit();
+  };
+});
+
+$("#menuBtn").onclick = () => {
+  $("#sidebar").classList.toggle("open");
+};
+
+function openSettings() {
+  const preferences = store.prefs || {};
+
+  $("#userLabel").value = preferences.userLabel || "";
+  $("#memory").value = preferences.memory || "";
+  $("#instructions").value = preferences.instructions || "";
+
+  $("#settingsModal").classList.remove("hidden");
+}
+
+$("#settingsBtn").onclick = openSettings;
+$("#settingsTop").onclick = openSettings;
+
+$("#closeSettings").onclick = () => {
+  $("#settingsModal").classList.add("hidden");
+};
+
+$("#saveSettings").onclick = () => {
+  store.prefs = {
+    userLabel: $("#userLabel").value.trim(),
+    memory: $("#memory").value.trim(),
+    instructions: $("#instructions").value.trim(),
+  };
+
+  persist();
+  $("#settingsModal").classList.add("hidden");
+};
+
+$("#resetSettings").onclick = () => {
+  if (confirm("Clear personalisation notes?")) {
+    $("#userLabel").value = "";
+    $("#memory").value = "";
+    $("#instructions").value = "";
+  }
+};
+
+$("#settingsModal").onclick = (event) => {
+  if (event.target.id === "settingsModal") {
+    event.currentTarget.classList.add("hidden");
+  }
+};
+
+fetch("/api/status")
+  .then(response => response.json())
+  .then(data => {
+    $("#status").textContent =
+      data.ai ? "AI connected" : "Setup needed";
+
+    $("#status").style.color =
+      data.ai ? "#9ce4b2" : "#f0d58a";
+  })
+  .catch(() => {
+    $("#status").textContent = "Setup needed";
+  });
+
 render();
